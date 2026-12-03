@@ -1,5 +1,13 @@
 open Avions
-
+type stats = {
+  mutable nb_manoeuvres : int;
+  mutable nb_pertes : int;                        (* pertes de separation distinctes *)
+  mutable nb_conflits : int;                      (* conflits prevus a l'instant courant *)
+  mutable pertes : (int * int, unit) Hashtbl.t;   (* paires actuellement a < 5 NM *)
+  mutable nb_failures : int;                      (* nombre d'avions qui n'arrivent pas a destination *)
+  mutable nb_reussites : int;                       (* nombre d'avions qui arrivent a destination *)
+  mutable nb_avions_arrives : int;                       (* nombre d'avions qui sortent du secteur *)
+}
 type traffic = {
   mutable avions : avion array;
   max_avions : int;
@@ -7,20 +15,18 @@ type traffic = {
   lambda : float;
   mutable nb_avions : int;
   mutable id_counter : int;
-  (* nouveautes *)
   mutable reactif : bool;                         (* evitement actif ou non *)
-  mutable nb_manoeuvres : int;
-  mutable nb_pertes : int;                        (* pertes de separation distinctes *)
-  mutable nb_conflits : int;                      (* conflits prevus a l'instant courant *)
-  mutable pertes : (int * int, unit) Hashtbl.t;   (* paires actuellement a < 5 NM *)
+  mutable stats : stats;
+  methode_evitement : string;
 }
 
-let create_traffic max_avions rayon lambda = {
+let create_traffic max_avions rayon lambda reactif methode = {
   avions = Array.init max_avions (fun _ -> avion_vide);
   max_avions; rayon; lambda;
   nb_avions = 0; id_counter = 0;
-  reactif = true; nb_manoeuvres = 0; nb_pertes = 0; nb_conflits = 0;
-  pertes = Hashtbl.create 16;
+  reactif;
+  stats = { nb_manoeuvres = 0; nb_pertes = 0; nb_conflits = 0; pertes = Hashtbl.create 16; nb_failures = 0 ; nb_reussites = 0; nb_avions_arrives = 0 };
+  methode_evitement = methode;
 }
 
 let knuth_poisson lambda =
@@ -61,7 +67,9 @@ let generate_traffic (t : traffic) dt =
   for _ = 1 to n do generate_plane t done
 
 let a_quitte_secteur (t : traffic) a =
-  norme a.pos >= t.rayon && dot a.pos (polaire 1. a.cap) > 0.
+  let flg =norme a.pos >= t.rayon && dot a.pos (polaire 1. a.cap) > 0. in
+  if flg && ((a.pos -| a.target)|> norme) > 1. then (t.stats.nb_failures <- t.stats.nb_failures + 1; flg) (*1 tolérence 1 NM*)
+  else flg
 
 (* statistiques : pertes de separation (chaque paire comptee une fois par episode) *)
 let maj_stats (t : traffic) =
@@ -69,15 +77,21 @@ let maj_stats (t : traffic) =
   List.iter (fun (a, b) ->
     let k = (min a.id b.id, max a.id b.id) in
     Hashtbl.replace courantes k ();
-    if not (Hashtbl.mem t.pertes k) then t.nb_pertes <- t.nb_pertes + 1)
-    (Conflits.separation_perdue t.avions);
-  t.pertes <- courantes;
-  t.nb_conflits <- Conflits.conflits_prevus t.avions
+    if not (Hashtbl.mem t.stats.pertes k) then t.stats.nb_pertes <- t.stats.nb_pertes + 1)
+    (Conflitsdogo.separation_perdue t.avions);
+  t.stats.pertes <- courantes;
+  t.stats.nb_conflits <- Conflitsdogo.conflits_prevus t.avions;
+  t.stats.nb_reussites <- t.stats.nb_avions_arrives - t.stats.nb_failures
 
 let step_traffic (t : traffic) dt =
   (* 1. decision *)
   if t.reactif then
-    t.nb_manoeuvres <- t.nb_manoeuvres + Conflits.reagir t.avions
+    (*t.nb_manoeuvres <- t.nb_manoeuvres + Conflitsdogo.reagir t.avions*)
+    match t.methode_evitement with
+    | "dogo" -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsdogo.reagir t.avions
+    | "magneto" -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsmagneto.reagir t.avions
+    | _ -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsmagneto.reagir t.avions
+    
   else
     Array.iter (fun a -> a.evite <- false) t.avions;
   (* 2. virage puis deplacement *)
@@ -90,7 +104,8 @@ let step_traffic (t : traffic) dt =
   Array.iteri (fun i a ->
     if a.id <> -1 && a_quitte_secteur t a then begin
       t.avions.(i) <- avion_vide;
-      t.nb_avions <- t.nb_avions - 1
+      t.nb_avions <- t.nb_avions - 1;
+      t.stats.nb_avions_arrives <- t.stats.nb_avions_arrives + 1
     end) t.avions;
   (* 4. nouveaux avions et stats *)
   generate_traffic t dt;

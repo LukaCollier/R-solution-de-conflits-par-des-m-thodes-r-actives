@@ -3,11 +3,16 @@ let dt = 1.
 let steps_per_frame = 5
 let lambda = 0.02
 
+let get_methode () =
+  if Array.length Sys.argv < 2 then
+    failwith "Usage: ./simu <methode> [--avec|--sans]";
+  Sys.argv.(1)
+
 let () =
   Random.self_init ();
   open_window ();
   let s = settings_screen () in
-  let methode = Sys.argv.(1) in (*choix de la methode d'evitement ("dogo" ou "magneto")*)
+  let methode = get_methode () in (*choix de la methode d'evitement ("dogo" ou "magneto")*)
   let t = Traffic.create_traffic s.max_planes s.radius lambda false methode in
   (* ./simu --avec  : active l'evitement pour comparer *)
   (* ./simu --sans  : desactive l'evitement pour comparer *)

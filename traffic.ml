@@ -90,6 +90,7 @@ let step_traffic (t : traffic) dt =
     match t.methode_evitement with
     | "dogo" -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsdogo.reagir t.avions
     | "magneto" -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsmagneto.reagir t.avions
+    | "rl" -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsrl.reagir t.avions dt
     | _ -> t.stats.nb_manoeuvres <- t.stats.nb_manoeuvres + Conflitsmagneto.reagir t.avions
     
   else

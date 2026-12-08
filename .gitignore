@@ -4,3 +4,5 @@
 *.o
 main
 _build/
+simu
+entrainement

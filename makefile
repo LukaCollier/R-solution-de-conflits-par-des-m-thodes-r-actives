@@ -1,5 +1,7 @@
-make:
-	ocamlfind ocamlopt -package graphics,unix -linkpkg avions.ml conflitsdogo.ml conflitsmagneto.ml io.ml traffic.ml main.ml -o simu
+SRC = avions.ml conflits.ml conflitsmagneto.ml traffic.ml io.ml main.ml
+
+main: $(SRC)
+	ocamlfind ocamlopt -package graphics,unix -linkpkg $(SRC) -o main
 
 clean:
-	rm -f *.cmi *.cmo simu *.cmx *.o
+	rm -f *.cmi *.cmx *.cmo *.o main

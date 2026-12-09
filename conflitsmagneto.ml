@@ -36,15 +36,17 @@ let force avions a =
 
 
 
+let seuil_manoeuvre = 10. *. pi /. 180.
+
 let reagir avions =
-  Array.map_inplace (fun a ->
-    begin
-      if actif a then 
-        let f=force avions a in
-        let na ={a with cap_evite =angle f; evite =true} in
-        na
-      else 
-        a
-    end 
-    ) avions;
-  0 (* bougougaga je suis zero*)
+  let n = ref 0 in
+  Array.iter (fun a ->
+    if actif a then begin
+      let direct = cap_vers_cible a in
+      let devie c = abs_float (normalise (c -. direct)) > seuil_manoeuvre in
+      let avant = a.evite && devie a.cap_evite in
+      a.cap_evite <- angle (force avions a);
+      a.evite <- true;
+      if (not avant) && devie a.cap_evite then incr n
+    end) avions;
+  !n

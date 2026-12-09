@@ -118,13 +118,21 @@ let run_scenarios methode avec0 =
   done
 
 (* ---------------------------------------------------------------- *)
-
+exception Missing_method
+let get_method () =
+  try
+    match Sys.argv.(1) with
+    | "magneto" -> "magneto"
+    | "conflits" -> "conflits"
+    | _ -> failwith "Usage: ./main [magneto|conflits] [--avec]"
+  with 
+  | Invalid_argument _ | Sys_error _ | Failure _ -> raise Missing_method
 let () =
   Random.self_init ();
   open_window ();
   let s = settings_screen () in
   (* methode : "magneto" si present dans la ligne de commande, sinon "conflits" *)
-  let methode = if Array.mem "magneto" Sys.argv then "magneto" else "conflits" in
+  let methode = get_method () in
   (* evitement actif seulement avec --avec *)
   let avec = Array.mem "--avec" Sys.argv in
   if s.scenarios then run_scenarios methode avec
